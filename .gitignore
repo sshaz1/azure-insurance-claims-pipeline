@@ -12,10 +12,6 @@ venv/
 *.pem
 *.key
 secrets/
-# Generated datasets and local outputs
-/data/generated/
-/data/raw/
-/data/processed/
 *.parquet
 # Editor / OS
 .vscode/
@@ -23,5 +19,5 @@ secrets/
 .DS_Store
 Thumbs.db
 
-# Ignore all CSV files anywhere in the repository.
-*.csv
+# Ignore all CSV files inside data/ and its subdirectories.
+data/**/*.csv
