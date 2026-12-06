@@ -104,3 +104,17 @@ Connected Azure Databricks to ADLS Gen2 using Unity Catalog, an Access Connector
 *Figure 7: All six core storage permission checks passed.*
 
 **Key learning:** Managed identities allow Databricks to access Azure Storage without embedding credentials in code. File Events were disabled after encountering additional permission requirements, while standard storage operations remained functional.
+
+## 7. First Bronze Delta Table
+
+Used PySpark in Azure Databricks to ingest January 2026 insurance claims from ADLS Gen2 into a managed Delta Lake table.
+
+- **Table:** `bronze.claims_raw`
+- **Schema:** 10 source columns + 3 ingestion metadata columns
+- **Storage format:** Delta Lake
+
+![Bronze Delta Table](../screenshots/08-bronze-delta-table.png)
+
+*Figure 8: Bronze Delta table successfully created in Unity Catalog.*
+
+**Key learning:** Delta Lake provides reliable table storage, while Unity Catalog organizes and governs data assets.
