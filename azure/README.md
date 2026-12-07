@@ -1,3 +1,78 @@
+## Microsoft Azure
+
+Microsoft Azure is a cloud computing platform that allows us to store, manage, and process data using Microsoft's cloud infrastructure instead of relying entirely on local hardware.
+
+### Azure Services Used
+
+| Azure Service | Purpose |
+|---|---|
+| **Resource Group** | Organizes and manages related Azure resources. |
+| **Azure Data Lake Storage Gen2** | Stores our synthetic insurance claims CSV files. |
+| **Azure Databricks** | Processes insurance claims using Python and PySpark. |
+| **Access Connector** | Allows Databricks to securely access Azure Storage using a managed identity. |
+| **Unity Catalog** | Organizes data catalogs, schemas, tables, and access permissions. |
+| **Azure Cost Management** | Monitors cloud spending through a $20 monthly budget and alerts. |
+
+### Data Flow
+
+Our pipeline currently follows this process:
+
+```mermaid
+flowchart TD
+    A[Python-Generated CSV Files] --> B[Azure Data Lake Storage Gen2]
+    B --> C[Azure Databricks / PySpark]
+    C --> D[Bronze Delta Lake Table]
+    D --> E[Silver: Validation and Cleaning]
+    E --> F[Gold: Reporting and Analytics]
+    F --> G[Power BI Dashboard]
+
+    style D fill:#a87950,color:#fff
+    style E fill:#7a8794,color:#fff
+    style F fill:#d4a936,color:#000
+```
+
+We uploaded **12 monthly CSV files (January–December 2026)** into Azure Data Lake Storage Gen2.
+
+ADLS Gen2 acts as our cloud storage system, while Databricks reads and processes the files using PySpark.
+
+### Connecting Databricks to Azure Storage
+
+To securely connect Azure Databricks to ADLS Gen2, we configured three components:
+
+| Component | What It Does | Why We Need It |
+|---|---|---|
+| **Access Connector** | Creates a managed identity for Databricks to use when accessing Azure resources. | Allows secure authentication without storing passwords or access keys in code. |
+| **Storage Credential** | Registers the Access Connector's managed identity in Unity Catalog. | Tells Databricks which identity to use when authenticating with Azure Storage. |
+| **External Location** | Connects a storage path (ADLS Gen2) to a storage credential. | Tells Databricks where our insurance claims files are stored and how to access them. |
+
+**How they work together:**
+
+1. **Access Connector:** Provides the identity.
+2. **Storage Credential:** Registers that identity in Databricks.
+3. **External Location:** Associates the identity with our Azure Storage path.
+
+This allows Databricks to securely read and write insurance claims data without embedding storage credentials in our PySpark notebooks.
+
+### PySpark
+
+**PySpark** is the Python API for Apache Spark, a distributed data processing engine designed to process large datasets.
+
+We use PySpark in Azure Databricks to read CSV files, transform DataFrames, and store processed records in Delta Lake tables.
+
+### Medallion Architecture
+
+Our project follows the **Medallion Architecture**, which organizes data into three layers:
+
+| Layer | Purpose |
+|---|---|
+| **Bronze (Raw)** | Preserves ingested records, including historical claim versions and source metadata. |
+| **Silver (Clean)** | Validates records, handles claim updates, removes duplicates, and separates invalid data. |
+| **Gold (Analytics)** | Produces trusted reporting tables containing claim counts, payouts, processing times, and other business metrics. |
+
+**Why use this architecture?**
+
+Separating raw, cleaned, and reporting data improves traceability, data quality, and reliability. Each layer has a specific responsibility, making the pipeline easier to maintain and troubleshoot.
+
 # Azure Infrastructure Setup
 
 Documentation of Azure resources, configurations, and key learnings for the Insurance Claims Analytics Pipeline.
@@ -118,3 +193,19 @@ Used PySpark in Azure Databricks to ingest January 2026 insurance claims from AD
 *Figure 8: Bronze Delta table successfully created in Unity Catalog.*
 
 **Key learning:** Delta Lake provides reliable table storage, while Unity Catalog organizes and governs data assets.
+
+## 8. Silver Delta Table
+
+Created a Silver Delta table using PySpark to validate insurance claims and retain the latest version of each claim.
+
+- **Table:** `silver.claims_current`
+- **Historical records:** 1,144
+- **Current claims:** 1,000
+- **Older versions excluded:** 144
+- **Validation failures:** 0
+
+![Silver Delta Table](../screenshots/09-silver-delta-table.png)
+
+*Figure 10: Silver Delta table containing 1,000 validated current claims.*
+
+**Key learning:** PySpark window functions help identify the latest claim version, while Delta Lake stores trusted data for downstream reporting.
