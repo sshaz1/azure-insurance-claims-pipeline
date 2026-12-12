@@ -209,3 +209,17 @@ Created a Silver Delta table using PySpark to validate insurance claims and reta
 *Figure 10: Silver Delta table containing 1,000 validated current claims.*
 
 **Key learning:** PySpark window functions help identify the latest claim version, while Delta Lake stores trusted data for downstream reporting.
+
+## 9. Test Data Upload
+
+Created a separate `test/` directory in ADLS Gen2 for intentionally corrupted insurance claims and their expected validation results.
+
+- **Test CSVs:** `claims/test/year=2026/month=01/` through `month=12/`
+- **Expected results:** `claims/test/expected_results.json`
+- **Purpose:** Test duplicate detection, data validation, and quarantine handling without modifying the original clean datasets.
+
+![Test Data Upload](../screenshots/10-test-data-upload.png)
+
+*Figure 10: ADLS Gen2 test directory containing monthly test data and the expected-results manifest.*
+
+**Key learning:** Separating clean and test datasets allows controlled data quality testing. The JSON manifest provides expected results that can be compared against Databricks validation outcomes.

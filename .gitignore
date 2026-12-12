@@ -21,3 +21,9 @@ Thumbs.db
 
 # Ignore all CSV files inside data/ and its subdirectories.
 data/**/*.csv
+
+# Local Linux virtual environment
+.venv-wsl/
+
+# Ignore generated local Delta Lake data.
+data/delta/
