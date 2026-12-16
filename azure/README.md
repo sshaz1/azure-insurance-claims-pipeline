@@ -338,3 +338,38 @@ The three-stage workflow has been configured. Individual Bronze, Silver, and Gol
 End-to-end execution through the Databricks Job remains to be verified.
 
 
+## End-to-End Databricks Job Verification
+
+Successfully executed the complete insurance claims Medallion pipeline as a single Azure Databricks multi-task job.
+
+### Execution Results
+
+| Metric | Result |
+|---|---|
+| Job | `job-insurance-claims-medallion` |
+| Trigger | Manual |
+| Compute | Serverless |
+| Execution status | Succeeded |
+| Total duration | 6 minutes, 40 seconds |
+| Bronze ingestion | Completed |
+| Silver validation | Completed |
+| Gold reporting | Completed |
+
+### Verification
+
+The job executed all three processing layers in sequence:
+
+1. **Bronze:** Checked ADLS Gen2 monthly batches and preserved the existing 1,144 records without duplicate ingestion.
+2. **Silver:** Processed validated claims and maintained the latest current versions using Delta Lake `MERGE`.
+3. **Gold:** Refreshed three reporting-ready Delta tables and verified aggregate consistency.
+
+The successful job run confirms that the notebook dependencies and serverless execution work together.
+
+### Execution Evidence
+
+![Successful Bronze Silver Gold Databricks job execution](../screenshots/14-databricks-job-success.png)
+
+*Azure Databricks job timeline showing successful execution of the three-stage Medallion pipeline.*
+
+
+
