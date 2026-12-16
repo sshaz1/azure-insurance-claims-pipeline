@@ -289,7 +289,7 @@ All three Gold tables were successfully persisted and read back in Azure Databri
 
 ### Deployment Evidence
 
-![Successful Gold reporting deployment in Azure Databricks](screenshots/12-gold-reporting.png)
+![Successful Gold reporting deployment in Azure Databricks](../screenshots/12-gold-reporting.png)
 
 *Azure Databricks successfully created and verified all three Gold reporting tables.*
 
