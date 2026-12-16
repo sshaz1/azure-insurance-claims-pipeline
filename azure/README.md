@@ -371,5 +371,46 @@ The successful job run confirms that the notebook dependencies and serverless ex
 
 *Azure Databricks job timeline showing successful execution of the three-stage Medallion pipeline.*
 
+## Gold Layer — Reporting Results
 
+The completed Gold layer produces three reporting-ready Delta tables using validated current claims.
 
+The following results were captured from the successful Azure Databricks Job execution.
+
+### Portfolio-Level KPIs
+
+The overall claims report summarizes 1,000 current insurance claims.
+
+| Metric | Result |
+|---|---:|
+| Total claims | 1,000 |
+| Open claims | 52 |
+| Approved claims | 716 |
+| Denied claims | 232 |
+| Approval rate (resolved claims) | 75.53% |
+| Total claimed amount | $9,929,061.00 |
+| Total approved amount | $5,347,667.23 |
+| Average processing time | 17.46 days |
+
+![Gold reporting portfolio KPIs](../screenshots/15-gold-kpi-overview.png)
+
+### Regional Claims Reporting
+
+The regional report compares claim volumes, financial amounts, and approval rates across five Canadian regions.
+
+![Gold reporting regional KPIs](../screenshots/16-gold-kpi-regions.png)
+
+### Insurance Type Reporting
+
+The insurance-type report compares Home, Auto, Health, and Travel claims.
+
+![Gold reporting insurance type KPIs](../screenshots/17-gold-kpi-types.png)
+
+### Business Insights
+
+- **Health insurance** had the highest approval rate at 79.83%.
+- **Home insurance** had the lowest approval rate at 71.61%.
+- **Alberta** had the highest claim volume with 215 claims.
+- **Atlantic Canada** had the highest regional approval rate at 77.16%.
+
+All results were generated from synthetic insurance claims data and verified against the Silver reporting source.
