@@ -258,3 +258,38 @@ The clean dataset contained no validation failures, so the quarantine table was 
 ![Successful Silver Delta MERGE and quarantine table creation](../screenshots/11-silver-merge.png)
 
 *Azure Databricks successfully merged current insurance claims into Silver and created the quarantine Delta table.*
+
+
+## Gold Layer — Insurance Claims Reporting
+
+The Gold layer transforms validated Silver claims into three reporting-ready Delta tables using PySpark aggregations.
+
+### Implementation
+
+- Developed and tested Gold transformations locally using PySpark and Delta Lake.
+- Calculated portfolio-level KPIs, including claim counts, approval rates, financial totals, and average processing time.
+- Aggregated claims by geographic region and insurance type.
+- Used dynamic validation checks to reconcile Gold totals with the Silver source.
+- Deployed the completed notebook to Azure Databricks using Serverless compute.
+- Created managed Delta tables in the `gold` schema.
+- Implemented repeatable table refreshes using Delta Lake overwrite operations.
+
+### Azure Databricks Results
+
+| Metric | Result |
+|---|---:|
+| Source Silver claims | 1,000 |
+| Gold overview rows | 1 |
+| Regional reporting rows | 5 |
+| Insurance-type reporting rows | 4 |
+| Total claims verified | 1,000 |
+| Gold Delta verification | Passed |
+
+All three Gold tables were successfully persisted and read back in Azure Databricks.
+
+### Deployment Evidence
+
+![Successful Gold reporting deployment in Azure Databricks](screenshots/12-gold-reporting.png)
+
+*Azure Databricks successfully created and verified all three Gold reporting tables.*
+
