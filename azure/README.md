@@ -223,3 +223,38 @@ Created a separate `test/` directory in ADLS Gen2 for intentionally corrupted in
 *Figure 10: ADLS Gen2 test directory containing monthly test data and the expected-results manifest.*
 
 **Key learning:** Separating clean and test datasets allows controlled data quality testing. The JSON manifest provides expected results that can be compared against Databricks validation outcomes.
+
+
+## Silver Layer — Incremental Processing and Quarantine
+
+The Silver layer was updated to use reusable PySpark validation functions and Delta Lake `MERGE` for incremental claim processing.
+
+### Implementation
+
+- Reused 10 data quality validation rules from `src/claims_validation.py`.
+- Removed exact duplicate source records while preserving legitimate claim updates.
+- Selected the latest valid version of each claim using PySpark window functions.
+- Implemented Delta Lake `MERGE` to insert new claims and update existing claims only when newer valid versions are available.
+- Created `silver.claims_quarantine` to preserve rejected records with their validation failure reasons.
+- Added deterministic record hashes to prevent repeated quarantine inserts.
+
+### Azure Databricks Results
+
+The updated Silver pipeline was executed successfully against the existing clean Bronze dataset.
+
+| Metric | Result |
+|---|---:|
+| Bronze records processed | 1,144 |
+| Current claims saved | 1,000 |
+| Historical updates represented | 144 |
+| Quarantined records | 0 |
+| Delta Lake MERGE | Successful |
+| Silver table verification | Passed |
+
+The clean dataset contained no validation failures, so the quarantine table was created without rejected records. Separate local testing verified 116 quarantined records from intentionally corrupted test data.
+
+### Deployment Evidence
+
+![Successful Silver Delta MERGE and quarantine table creation](../screenshots/11-silver-merge.png)
+
+*Azure Databricks successfully merged current insurance claims into Silver and created the quarantine Delta table.*
