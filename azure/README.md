@@ -1,167 +1,85 @@
-## Microsoft Azure
+# Azure Insurance Claims Analytics Pipeline
 
-Microsoft Azure is a cloud computing platform that allows us to store, manage, and process data using Microsoft's cloud infrastructure instead of relying entirely on local hardware.
+This document covers the Azure infrastructure, data processing, and cloud execution of the Insurance Claims Analytics Pipeline.
 
-### Azure Services Used
+The project uses **Azure Data Lake Storage Gen2, Azure Databricks, PySpark, Delta Lake, and Unity Catalog** to process synthetic insurance claims through a Bronze → Silver → Gold Medallion Architecture.
 
-| Azure Service | Purpose |
-|---|---|
-| **Resource Group** | Organizes and manages related Azure resources. |
-| **Azure Data Lake Storage Gen2** | Stores our synthetic insurance claims CSV files. |
-| **Azure Databricks** | Processes insurance claims using Python and PySpark. |
-| **Access Connector** | Allows Databricks to securely access Azure Storage using a managed identity. |
-| **Unity Catalog** | Organizes data catalogs, schemas, tables, and access permissions. |
-| **Azure Cost Management** | Monitors cloud spending through a $20 monthly budget and alerts. |
+The completed pipeline processes **1,144 historical claim records**, maintains **1,000 current claims**, and produces three reporting-ready Gold tables.
 
-### Data Flow
-
-Our pipeline currently follows this process:
+## 1. Architecture
 
 ```mermaid
 flowchart TD
-    A[Python-Generated CSV Files] --> B[Azure Data Lake Storage Gen2]
-    B --> C[Azure Databricks / PySpark]
-    C --> D[Bronze Delta Lake Table]
-    D --> E[Silver: Validation and Cleaning]
-    E --> F[Gold: Reporting and Analytics]
-    F --> G[Power BI Dashboard]
-
-    style D fill:#a87950,color:#fff
-    style E fill:#7a8794,color:#fff
-    style F fill:#d4a936,color:#000
+    A["Python-Generated Claims CSVs"] --> B["Azure Data Lake Storage Gen2"]
+    B --> C["Bronze: Raw Ingestion"]
+    C --> D["Silver: Validation and Cleaning"]
+    D --> E["Gold: Reporting Tables"]
+    F["Azure Databricks Job"] -.-> C
+    F -.-> D
+    F -.-> E
 ```
 
-We uploaded **12 monthly CSV files (January–December 2026)** into Azure Data Lake Storage Gen2.
-
-ADLS Gen2 acts as our cloud storage system, while Databricks reads and processes the files using PySpark.
-
-### Connecting Databricks to Azure Storage
-
-To securely connect Azure Databricks to ADLS Gen2, we configured three components:
-
-| Component | What It Does | Why We Need It |
+| Layer | Purpose | Output |
 |---|---|---|
-| **Access Connector** | Creates a managed identity for Databricks to use when accessing Azure resources. | Allows secure authentication without storing passwords or access keys in code. |
-| **Storage Credential** | Registers the Access Connector's managed identity in Unity Catalog. | Tells Databricks which identity to use when authenticating with Azure Storage. |
-| **External Location** | Connects a storage path (ADLS Gen2) to a storage credential. | Tells Databricks where our insurance claims files are stored and how to access them. |
+| Bronze | Ingest raw claims and preserve historical versions | `bronze.claims_raw` |
+| Silver | Validate, deduplicate, quarantine, and retain current versions | `silver.claims_current`, `silver.claims_quarantine` |
+| Gold | Calculate business KPIs and aggregated reports | Three Gold Delta tables |
 
-**How they work together:**
+A manually triggered Azure Databricks Job orchestrates the three processing stages sequentially.
 
-1. **Access Connector:** Provides the identity.
-2. **Storage Credential:** Registers that identity in Databricks.
-3. **External Location:** Associates the identity with our Azure Storage path.
+## 2. Azure Infrastructure and Cost Management
 
-This allows Databricks to securely read and write insurance claims data without embedding storage credentials in our PySpark notebooks.
+### Subscription and Budget
 
-### PySpark
+The project was developed using an Azure for Students subscription with an initial $100 USD credit.
 
-**PySpark** is the Python API for Apache Spark, a distributed data processing engine designed to process large datasets.
+Configured a **$20 monthly budget** with alerts at 50%, 80%, and 100% of the budget.
 
-We use PySpark in Azure Databricks to read CSV files, transform DataFrames, and store processed records in Delta Lake tables.
+![Azure Cost Management budget](../screenshots/01-cost-budget.png)
 
-### Medallion Architecture
+*Monthly budget configured to monitor development spending. Budget alerts do not automatically stop charges.*
 
-Our project follows the **Medallion Architecture**, which organizes data into three layers:
+### Resource Group
 
-| Layer | Purpose |
+Created `rg-insurance-claims-dev` to organize the project's Azure resources.
+
+![Azure resource group](../screenshots/02-resource-group.png)
+
+### Azure Data Lake Storage Gen2
+
+Created the storage account `stclaims2026shaz` in West US 2.
+
+| Setting | Configuration |
 |---|---|
-| **Bronze (Raw)** | Preserves ingested records, including historical claim versions and source metadata. |
-| **Silver (Clean)** | Validates records, handles claim updates, removes duplicates, and separates invalid data. |
-| **Gold (Analytics)** | Produces trusted reporting tables containing claim counts, payouts, processing times, and other business metrics. |
-
-**Why use this architecture?**
-
-Separating raw, cleaned, and reporting data improves traceability, data quality, and reliability. Each layer has a specific responsibility, making the pipeline easier to maintain and troubleshoot.
-
-# Azure Infrastructure Setup
-
-Documentation of Azure resources, configurations, and key learnings for the Insurance Claims Analytics Pipeline.
-
-## 1. Subscription and Cost Management
-
-Configured Azure Cost Management to monitor spending before deploying resources.
-
-| Setting | Value |
-|---|---|
-| Subscription | Azure for Students ($100 USD credit) |
-| Budget | `insurance-pipeline-budget` |
-| Monthly budget | $20 |
-| Alerts | 50%, 80%, 100% |
-| Reset period | Monthly |
-
-![Azure Cost Management Budget](../screenshots/01-cost-budget.png)
-
-*Figure 1: Monthly budget with three spending alerts.*
-
-**Key learning:** Azure budgets provide spending alerts but do not enforce spending limits.
-
-## 2. Azure Resource Group
-
-Created a resource group to organize the project's Azure infrastructure.
-
-| Setting | Value |
-|---|---|
-| Resource group | `rg-insurance-claims-dev` |
-| Subscription | Azure for Students |
-| Region | Canada East |
-
-![Azure Resource Group](../screenshots/02-resource-group.png)
-
-*Figure 2: Resource group for the Insurance Claims Analytics Pipeline.*
-
-**Key learning:** Resource groups organize related Azure resources and simplify management, monitoring, and cleanup.
-
-## 3. Azure Data Lake Storage Gen2
-
-Created an ADLS Gen2 storage account to store synthetic insurance claims and future Delta Lake tables.
-
-| Setting | Value |
-|---|---|
-| Storage account | `stclaims2026shaz` |
-| Region | West US 2 |
 | Performance | Standard |
-| Redundancy | LRS |
-| Hierarchical namespace | Enabled |
+| Redundancy | Locally redundant storage (LRS) |
 | Access tier | Hot |
+| Hierarchical namespace | Enabled |
+| Container | `claims` |
 
 ![Azure Data Lake Storage Gen2](../screenshots/03-adls-gen2.png)
 
-*Figure 3: Successfully deployed ADLS Gen2 storage account.*
+The project stores 12 monthly CSV files organized into year and month directories.
 
-**Key learning:** Hierarchical namespace enables Data Lake Gen2 functionality. I also resolved an Azure for Students deployment restriction by switching from Canada East to an allowed region, West US 2.
+Example storage path:
 
-## 4. First Claims Data Upload
+`claims/raw/year=2026/month=01/`
 
-Created a private `claims` container in ADLS Gen2 and uploaded the first synthetic insurance claims CSV.
+![First claims CSV upload](../screenshots/04-first-csv-upload.png)
 
-**Storage path:** `claims/raw/year=2026/month=01/`
+*January 2026 synthetic insurance claims uploaded to ADLS Gen2.*
 
-![First CSV Upload](../screenshots/04-first-csv-upload.png)
+### Azure Databricks
 
-*Figure 4: January 2026 claims successfully uploaded to ADLS Gen2.*
+Deployed the `dbw-insurance-claims-dev` workspace in West US 2 using the Premium tier and Serverless compute.
 
-**Key learning:** ADLS Gen2 supports hierarchical directories for organizing data by year and month. I also configured the Storage Blob Data Contributor role to resolve a Microsoft Entra ID permissions error.
+![Azure Databricks workspace](../screenshots/05-databricks-workspace.png)
 
-## 5. Azure Databricks Workspace
+Databricks provides the PySpark processing environment, Delta Lake operations, and Unity Catalog data management used throughout the pipeline.
 
-Deployed Azure Databricks to process insurance claims using PySpark and Delta Lake.
+## 3. Secure Storage Integration
 
-| Setting | Value |
-|---|---|
-| Workspace | `dbw-insurance-claims-dev` |
-| Region | West US 2 |
-| Pricing tier | Premium |
-| Workspace type | Serverless |
-
-![Azure Databricks Workspace](../screenshots/05-databricks-workspace.png)
-
-*Figure 5: Active Azure Databricks workspace.*
-
-**Key learning:** Azure Databricks provides managed Spark processing for building scalable data pipelines and Delta Lake tables.
-
-## 6. Databricks and ADLS Gen2 Integration
-
-Connected Azure Databricks to ADLS Gen2 using Unity Catalog, an Access Connector, and a system-assigned managed identity.
+Configured a managed-identity connection between Azure Databricks and ADLS Gen2.
 
 | Component | Name |
 |---|---|
@@ -170,144 +88,178 @@ Connected Azure Databricks to ADLS Gen2 using Unity Catalog, an Access Connector
 | External location | `el_insurance_claims` |
 | Authentication | Managed identity |
 
-![External Location](../screenshots/07-external-location.png)
+The Access Connector supplies the managed identity, the storage credential registers it in Unity Catalog, and the external location associates it with an ADLS Gen2 storage path.
 
-*Figure 6: Unity Catalog external location connected to ADLS Gen2.*
+![Unity Catalog external location](../screenshots/07-external-location.png)
 
-![Connection Test](../screenshots/06-storage-connection.png)
+Verified the required storage operations, including read, list, write, and delete access.
 
-*Figure 7: All six core storage permission checks passed.*
+![ADLS Gen2 connection verification](../screenshots/06-storage-connection.png)
 
-**Key learning:** Managed identities allow Databricks to access Azure Storage without embedding credentials in code. File Events were disabled after encountering additional permission requirements, while standard storage operations remained functional.
+**Key learning:** Managed identities allow Databricks to access Azure Storage without embedding account keys or passwords in notebooks.
 
-## 7. First Bronze Delta Table
+Optional file-event functionality was left disabled because the pipeline uses manual execution.
 
-Used PySpark in Azure Databricks to ingest January 2026 insurance claims from ADLS Gen2 into a managed Delta Lake table.
+## 4. Bronze Layer — Raw Data Ingestion
 
-- **Table:** `bronze.claims_raw`
-- **Schema:** 10 source columns + 3 ingestion metadata columns
-- **Storage format:** Delta Lake
+**Notebook:** `01_bronze_ingestion.ipynb`
 
-![Bronze Delta Table](../screenshots/08-bronze-delta-table.png)
+Bronze ingests monthly CSV files from ADLS Gen2 into the managed Delta table `bronze.claims_raw`.
 
-*Figure 8: Bronze Delta table successfully created in Unity Catalog.*
-
-**Key learning:** Delta Lake provides reliable table storage, while Unity Catalog organizes and governs data assets.
-
-## 8. Silver Delta Table
-
-Created a Silver Delta table using PySpark to validate insurance claims and retain the latest version of each claim.
-
-- **Table:** `silver.claims_current`
-- **Historical records:** 1,144
-- **Current claims:** 1,000
-- **Older versions excluded:** 144
-- **Validation failures:** 0
-
-![Silver Delta Table](../screenshots/09-silver-delta-table.png)
-
-*Figure 10: Silver Delta table containing 1,000 validated current claims.*
-
-**Key learning:** PySpark window functions help identify the latest claim version, while Delta Lake stores trusted data for downstream reporting.
-
-## 9. Test Data Upload
-
-Created a separate `test/` directory in ADLS Gen2 for intentionally corrupted insurance claims and their expected validation results.
-
-- **Test CSVs:** `claims/test/year=2026/month=01/` through `month=12/`
-- **Expected results:** `claims/test/expected_results.json`
-- **Purpose:** Test duplicate detection, data validation, and quarantine handling without modifying the original clean datasets.
-
-![Test Data Upload](../screenshots/10-test-data-upload.png)
-
-*Figure 10: ADLS Gen2 test directory containing monthly test data and the expected-results manifest.*
-
-**Key learning:** Separating clean and test datasets allows controlled data quality testing. The JSON manifest provides expected results that can be compared against Databricks validation outcomes.
-
-
-## Silver Layer — Incremental Processing and Quarantine
-
-The Silver layer was updated to use reusable PySpark validation functions and Delta Lake `MERGE` for incremental claim processing.
-
-### Implementation
-
-- Reused 10 data quality validation rules from `src/claims_validation.py`.
-- Removed exact duplicate source records while preserving legitimate claim updates.
-- Selected the latest valid version of each claim using PySpark window functions.
-- Implemented Delta Lake `MERGE` to insert new claims and update existing claims only when newer valid versions are available.
-- Created `silver.claims_quarantine` to preserve rejected records with their validation failure reasons.
-- Added deterministic record hashes to prevent repeated quarantine inserts.
-
-### Azure Databricks Results
-
-The updated Silver pipeline was executed successfully against the existing clean Bronze dataset.
+The dataset contains:
 
 | Metric | Result |
 |---|---:|
-| Bronze records processed | 1,144 |
-| Current claims saved | 1,000 |
-| Historical updates represented | 144 |
-| Quarantined records | 0 |
-| Delta Lake MERGE | Successful |
-| Silver table verification | Passed |
+| Monthly CSV files | 12 |
+| Unique claims | 1,000 |
+| Historical claim updates | 144 |
+| Total Bronze records | 1,144 |
+| Original source columns | 10 |
+| Ingestion metadata columns | 3 |
 
-The clean dataset contained no validation failures, so the quarantine table was created without rejected records. Separate local testing verified 116 quarantined records from intentionally corrupted test data.
+The ingestion metadata includes the source file, ingestion timestamp, and batch identifier.
 
-### Deployment Evidence
+![Bronze Delta table](../screenshots/08-bronze-delta-table.png)
 
-![Successful Silver Delta MERGE and quarantine table creation](../screenshots/11-silver-merge.png)
+### Repeatable Ingestion
 
-*Azure Databricks successfully merged current insurance claims into Silver and created the quarantine Delta table.*
+The notebook checks whether the Bronze table already exists before initializing it.
 
+It then compares monthly batch identifiers against previously ingested batches using a PySpark left anti join.
 
-## Gold Layer — Insurance Claims Reporting
+- New batches are appended.
+- Previously processed batches are skipped.
+- Existing Bronze records are preserved.
 
-The Gold layer transforms validated Silver claims into three reporting-ready Delta tables using PySpark aggregations.
+A successful rerun detected no new batches and maintained the expected **1,144 records**.
 
-### Implementation
+**Limitation:** Batch-level deduplication assumes complete, unchanged monthly files. It does not recover partially ingested batches or detect changes within previously processed files.
 
-- Developed and tested Gold transformations locally using PySpark and Delta Lake.
-- Calculated portfolio-level KPIs, including claim counts, approval rates, financial totals, and average processing time.
-- Aggregated claims by geographic region and insurance type.
-- Used dynamic validation checks to reconcile Gold totals with the Silver source.
-- Deployed the completed notebook to Azure Databricks using Serverless compute.
-- Created managed Delta tables in the `gold` schema.
-- Implemented repeatable table refreshes using Delta Lake overwrite operations.
+## 5. Silver Layer — Validation and Quarantine
 
-### Azure Databricks Results
+**Notebook:** `02_silver_validation.ipynb`
 
-| Metric | Result |
+Silver transforms Bronze records into validated, reporting-ready claim data.
+
+It uses reusable functions from `src/claims_validation.py` for:
+
+- Data type conversions and 10 validation rules.
+- Exact duplicate removal.
+- Rejection-reason generation and quarantine separation.
+- Selection of the latest valid claim version.
+
+### Validation Rules
+
+| Category | Checks |
+|---|---|
+| Identifiers | Missing claim ID, missing policy ID |
+| Status | Invalid claim status |
+| Dates | Invalid submission date, invalid chronology, invalid update timestamp, invalid closure |
+| Financial | Negative claimed amount, excessive approval, invalid financial business rules |
+
+The first Silver implementation successfully selected 1,000 current claims from 1,144 historical records.
+
+![Silver Delta table](../screenshots/09-silver-delta-table.png)
+
+### Data Quality Testing
+
+Created a separate corrupted test dataset in ADLS Gen2, with an `expected_results.json` manifest.
+
+![Corrupted test data upload](../screenshots/10-test-data-upload.png)
+
+Local PySpark and Delta Lake testing verified:
+
+| Test metric | Result |
 |---|---:|
-| Source Silver claims | 1,000 |
-| Gold overview rows | 1 |
-| Regional reporting rows | 5 |
-| Insurance-type reporting rows | 4 |
-| Total claims verified | 1,000 |
-| Gold Delta verification | Passed |
+| Total test records | 1,201 |
+| Exact duplicates | 57 |
+| Unique records after deduplication | 1,144 |
+| Valid records | 1,028 |
+| Quarantined records | 116 |
+| Injected error categories verified | 6/6 |
 
-All three Gold tables were successfully persisted and read back in Azure Databricks.
+The six intentionally injected error categories matched their expected aggregate counts. The additional business rules were also applied during validation.
 
-### Deployment Evidence
+These corrupted-data tests were performed **locally**, separately from the deployed clean-data Silver pipeline.
 
-![Successful Gold reporting deployment in Azure Databricks](../screenshots/12-gold-reporting.png)
+### Incremental Delta Lake MERGE
 
-*Azure Databricks successfully created and verified all three Gold reporting tables.*
+Implemented Delta Lake `MERGE` to maintain `silver.claims_current`.
 
+- Inserts previously unseen claim IDs.
+- Updates existing claims when a newer valid version arrives.
+- Preserves existing versions when incoming timestamps are older or equal.
+- Quarantines invalid records with human-readable rejection reasons.
 
-## Azure Databricks — Medallion Pipeline Orchestration
+Rejected records are stored in `silver.claims_quarantine`, with a deterministic record hash used to avoid inserting identical rejected records repeatedly.
 
-Configured a multi-task Azure Databricks Job to orchestrate the complete insurance claims pipeline.
+![Incremental Silver MERGE](../screenshots/11-silver-merge.png)
 
-### Job Configuration
+**Azure verification:** 1,000 current claims persisted successfully, with zero validation failures in the clean dataset.
 
-- **Job name:** `job-insurance-claims-medallion`
-- **Compute:** Azure Databricks Serverless
-- **Execution:** Manual, with no automatic schedule
-- **Performance optimization:** Disabled to prioritize cost-conscious execution
+## 6. Gold Layer — Reporting and Analytics
 
-### Task Dependencies
+**Notebook:** `04_gold_reporting.ipynb`
 
-The job contains three sequential notebook tasks:
+The Gold layer aggregates validated Silver claims into three managed Delta tables.
+
+| Table | Purpose | Rows |
+|---|---|---:|
+| `gold.claims_overview` | Portfolio-level KPIs | 1 |
+| `gold.claims_by_region` | Geographic comparisons | 5 |
+| `gold.claims_by_type` | Insurance-category comparisons | 4 |
+
+Gold transformations were developed and tested locally before deployment to Azure Databricks.
+
+Each reporting run recalculates the small aggregate datasets and refreshes their Delta tables using overwrite operations.
+
+The notebook validates claim counts and financial totals against the Silver source.
+
+![Gold Delta reporting tables](../screenshots/12-gold-reporting.png)
+
+### Overall Claims KPIs
+
+| KPI | Result |
+|---|---:|
+| Total claims | 1,000 |
+| Open claims | 52 |
+| Approved claims | 716 |
+| Denied claims | 232 |
+| Approval rate | 75.53% |
+| Total claimed amount | $9,929,061.00 |
+| Total approved amount | $5,347,667.23 |
+| Average processing time | 17.46 days |
+
+The approval rate uses only resolved claims (approved and denied). Average processing time measures the number of days between submission and closure for resolved claims.
+
+![Overall Gold KPIs](../screenshots/15-gold-kpi-overview.png)
+
+### Regional Reporting
+
+Five geographic regions are compared using claim volume, approved amounts, and approval rates.
+
+![Regional Gold KPIs](../screenshots/16-gold-kpi-regions.png)
+
+### Insurance Type Reporting
+
+Four insurance categories—Home, Auto, Health, and Travel—are analyzed.
+
+![Insurance type Gold KPIs](../screenshots/17-gold-kpi-types.png)
+
+### Business Insights
+
+- **Health** had the highest insurance-type approval rate at 79.83%.
+- **Home** had the lowest insurance-type approval rate at 71.61%.
+- **Alberta** recorded the highest claim volume, with 215 claims.
+- **Atlantic Canada** had the highest regional approval rate at 77.16%.
+
+All business results are derived from synthetic data and do not represent real insurance industry statistics.
+
+## 7. Azure Databricks Job Orchestration
+
+Configured a multi-task Databricks Job to execute the Medallion pipeline in sequence.
+
+**Job:** `job-insurance-claims-medallion`
 
 | Task | Notebook | Dependency |
 |---|---|---|
@@ -315,102 +267,46 @@ The job contains three sequential notebook tasks:
 | `silver_validation` | `02_silver_validation` | Bronze succeeds |
 | `gold_reporting` | `04_gold_reporting` | Silver succeeds |
 
-The dependency configuration ensures each processing layer runs only after the previous layer completes successfully.
+The job uses Serverless compute, with performance optimization disabled and no automatic schedule or file-arrival trigger.
 
-### Design Decisions
+![Databricks Job configuration](../screenshots/13-databricks-job-configuration.png)
 
-- Used one multi-task job instead of independently executing each notebook.
-- Configured Serverless compute to avoid managing dedicated Spark clusters.
-- Disabled automatic scheduling to control development costs.
-- Preserved existing Delta tables and implemented rerun-safe Bronze ingestion.
-- Configured task dependencies to prevent downstream processing after upstream failures.
+### End-to-End Execution
 
-### Configuration Evidence
-
-![Azure Databricks three-stage orchestration job](../screenshots/13-databricks-job-configuration.png)
-
-*Databricks Job configuration showing Bronze → Silver → Gold notebook dependencies on Serverless compute.*
-
-### Verification Status
-
-The three-stage workflow has been configured. Individual Bronze, Silver, and Gold notebooks have been tested successfully in Azure.
-
-End-to-end execution through the Databricks Job remains to be verified.
-
-
-## End-to-End Databricks Job Verification
-
-Successfully executed the complete insurance claims Medallion pipeline as a single Azure Databricks multi-task job.
-
-### Execution Results
+On December 16, 2026, the complete job was executed successfully.
 
 | Metric | Result |
 |---|---|
-| Job | `job-insurance-claims-medallion` |
 | Trigger | Manual |
-| Compute | Serverless |
 | Execution status | Succeeded |
 | Total duration | 6 minutes, 40 seconds |
-| Bronze ingestion | Completed |
-| Silver validation | Completed |
-| Gold reporting | Completed |
+| Bronze | Completed |
+| Silver | Completed |
+| Gold | Completed |
 
-### Verification
+The end-to-end execution preserved the existing Bronze data, maintained the current Silver claims, and refreshed all three Gold reporting tables.
 
-The job executed all three processing layers in sequence:
+![Successful Databricks Job execution](../screenshots/14-databricks-job-success.png)
 
-1. **Bronze:** Checked ADLS Gen2 monthly batches and preserved the existing 1,144 records without duplicate ingestion.
-2. **Silver:** Processed validated claims and maintained the latest current versions using Delta Lake `MERGE`.
-3. **Gold:** Refreshed three reporting-ready Delta tables and verified aggregate consistency.
+*Successful execution of the complete Bronze → Silver → Gold pipeline.*
 
-The successful job run confirms that the notebook dependencies and serverless execution work together.
+## 8. Key Engineering Takeaways
 
-### Execution Evidence
+This project demonstrates:
 
-![Successful Bronze Silver Gold Databricks job execution](../screenshots/14-databricks-job-success.png)
+- **Cloud data engineering:** ADLS Gen2, Databricks, and secure storage integration.
+- **Distributed processing:** PySpark DataFrames, transformations, aggregations, and window functions.
+- **Data quality:** Reusable validation rules, deduplication, rejection reasons, and quarantine.
+- **Delta Lake:** Managed tables, schema enforcement, incremental `MERGE`, and repeatable reporting refreshes.
+- **Pipeline orchestration:** Serverless Databricks Jobs with sequential task dependencies and failure-aware execution.
+- **Cost management:** Local-first development, manually triggered cloud runs, and Azure budget monitoring.
 
-*Azure Databricks job timeline showing successful execution of the three-stage Medallion pipeline.*
+### Scope and Limitations
 
-## Gold Layer — Reporting Results
+The pipeline was built as a portfolio demonstration using synthetic claims data.
 
-The completed Gold layer produces three reporting-ready Delta tables using validated current claims.
+It supports repeated execution against the current dataset, but it is not a fully production-hardened ingestion system. Limitations include batch-level ingestion assumptions, unresolved equal-timestamp conflicts, and limited edge-case testing of incremental updates.
 
-The following results were captured from the successful Azure Databricks Job execution.
+Azure Data Factory, scheduled execution, and Power BI dashboards are intentionally excluded from the completed scope.
 
-### Portfolio-Level KPIs
-
-The overall claims report summarizes 1,000 current insurance claims.
-
-| Metric | Result |
-|---|---:|
-| Total claims | 1,000 |
-| Open claims | 52 |
-| Approved claims | 716 |
-| Denied claims | 232 |
-| Approval rate (resolved claims) | 75.53% |
-| Total claimed amount | $9,929,061.00 |
-| Total approved amount | $5,347,667.23 |
-| Average processing time | 17.46 days |
-
-![Gold reporting portfolio KPIs](../screenshots/15-gold-kpi-overview.png)
-
-### Regional Claims Reporting
-
-The regional report compares claim volumes, financial amounts, and approval rates across five Canadian regions.
-
-![Gold reporting regional KPIs](../screenshots/16-gold-kpi-regions.png)
-
-### Insurance Type Reporting
-
-The insurance-type report compares Home, Auto, Health, and Travel claims.
-
-![Gold reporting insurance type KPIs](../screenshots/17-gold-kpi-types.png)
-
-### Business Insights
-
-- **Health insurance** had the highest approval rate at 79.83%.
-- **Home insurance** had the lowest approval rate at 71.61%.
-- **Alberta** had the highest claim volume with 215 claims.
-- **Atlantic Canada** had the highest regional approval rate at 77.16%.
-
-All results were generated from synthetic insurance claims data and verified against the Silver reporting source.
+**Final status:** The Bronze, Silver, and Gold layers were deployed, verified individually, and executed successfully through a single Azure Databricks Job.
