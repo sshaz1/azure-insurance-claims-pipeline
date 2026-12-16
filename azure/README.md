@@ -293,3 +293,48 @@ All three Gold tables were successfully persisted and read back in Azure Databri
 
 *Azure Databricks successfully created and verified all three Gold reporting tables.*
 
+
+## Azure Databricks — Medallion Pipeline Orchestration
+
+Configured a multi-task Azure Databricks Job to orchestrate the complete insurance claims pipeline.
+
+### Job Configuration
+
+- **Job name:** `job-insurance-claims-medallion`
+- **Compute:** Azure Databricks Serverless
+- **Execution:** Manual, with no automatic schedule
+- **Performance optimization:** Disabled to prioritize cost-conscious execution
+
+### Task Dependencies
+
+The job contains three sequential notebook tasks:
+
+| Task | Notebook | Dependency |
+|---|---|---|
+| `bronze_ingestion` | `01_bronze_ingestion` | None |
+| `silver_validation` | `02_silver_validation` | Bronze succeeds |
+| `gold_reporting` | `04_gold_reporting` | Silver succeeds |
+
+The dependency configuration ensures each processing layer runs only after the previous layer completes successfully.
+
+### Design Decisions
+
+- Used one multi-task job instead of independently executing each notebook.
+- Configured Serverless compute to avoid managing dedicated Spark clusters.
+- Disabled automatic scheduling to control development costs.
+- Preserved existing Delta tables and implemented rerun-safe Bronze ingestion.
+- Configured task dependencies to prevent downstream processing after upstream failures.
+
+### Configuration Evidence
+
+![Azure Databricks three-stage orchestration job](../screenshots/13-databricks-job-configuration.png)
+
+*Databricks Job configuration showing Bronze → Silver → Gold notebook dependencies on Serverless compute.*
+
+### Verification Status
+
+The three-stage workflow has been configured. Individual Bronze, Silver, and Gold notebooks have been tested successfully in Azure.
+
+End-to-end execution through the Databricks Job remains to be verified.
+
+
